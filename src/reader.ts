@@ -173,7 +173,8 @@ export class XLSXReader {
 					(name === 'relationship') &&
 					(typeof attributes.target === 'string') &&
 					(attributes.target.toLowerCase().includes('worksheets/sheet')) &&
-					attributes.id) {
+					attributes.id
+				) {
 					relations.push({ sheetid: attributes.id, filename: attributes.target });
 				}
 			})
@@ -317,48 +318,44 @@ export class XLSXReader {
 		};
 		const lookups = this.getLookups(workbook);
 		const unzip = this.createUnzip();
-		unzip.read(this.filename,
-			entry => {
-				const lookup = lookups.find(l => l.filename === entry.path);
-				if (lookup) {
-					running++;
-					let row_count = 1;
-					const row_start = this.options.ignore_header ?? 0;
-					if (lookup.sheet) {
-						emit({ sheet: lookup.sheet });
-					}
-					this.parseXMLSheet(entry, workbook, (row, cell) => {
-						if (cell) {
-							if (row_count > row_start) {
-								emit({ cell: cell });
-							}
-						} else if (row) {
-							if (row_count > row_start) {
-								emit({ row: row });
-							}
-							row_count++;
-						}
-					}, error => {
-						if (error) {
-							emit({ err: error });
-						} else {
-							running--;
-							finish();
-						}
-					});
-				} else {
-					entry.ignore();
+		unzip.read(this.filename, entry => {
+			const lookup = lookups.find(l => l.filename === entry.path);
+			if (lookup) {
+				running++;
+				let row_count = 1;
+				const row_start = this.options.ignore_header ?? 0;
+				if (lookup.sheet) {
+					emit({ sheet: lookup.sheet });
 				}
-			},
-			error => {
-				emit({ err: error });
-				emit({});
-			},
-			() => {
-				running--;
-				finish();
+				this.parseXMLSheet(entry, workbook, (row, cell) => {
+					if (cell) {
+						if (row_count > row_start) {
+							emit({ cell: cell });
+						}
+					} else if (row) {
+						if (row_count > row_start) {
+							emit({ row: row });
+						}
+						row_count++;
+					}
+				}, error => {
+					if (error) {
+						emit({ err: error });
+					} else {
+						running--;
+						finish();
+					}
+				});
+			} else {
+				entry.ignore();
 			}
-		);
+		}, error => {
+			emit({ err: error });
+			emit({});
+		}, () => {
+			running--;
+			finish();
+		});
 	}
 
 	private parseWorkbook(emit: (part: { err?: Error; cell?: Cell; row?: Row; sheet?: Sheet }) => void) {
@@ -375,54 +372,50 @@ export class XLSXReader {
 		// first get styles & strings
 		// TODO: is there really no memory friendly way to NOT read zip stream twice for styles/strings/etc and then for sheets?
 		const unzip = this.createUnzip();
-		unzip.read(this.filename,
-			entry => {
-				switch (entry.path) {
-					case `${this.workfolder}/sharedStrings.xml`: {
-						collecting++;
-						this.parseXMLStrings(entry, (_error, strings) => {
-							workbook.sharedStrings = strings;
-							checkStartParseSheet();
-						});
-						break;
-					}
-					case `${this.workfolder}/styles.xml`: {
-						collecting++;
-						this.parseXMLStyles(entry, (_error, formatstyles) => {
-							workbook.styles = formatstyles;
-							checkStartParseSheet();
-						});
-						break;
-					}
-					case `${this.workfolder}/workbook.xml`: {
-						collecting++;
-						this.parseXMLWorkbookSheets(entry, (_error, sheets) => {
-							workbook.sheets = sheets;
-							checkStartParseSheet();
-						});
-						break;
-					}
-					case `${this.workfolder}/_rels/workbook.xml.rels`: {
-						collecting++;
-						this.parseXMLWorkbookRelations(entry, (_error, relations) => {
-							workbook.relations = relations;
-							checkStartParseSheet();
-						});
-						break;
-					}
-					default: {
-						entry.ignore();
-					}
+		unzip.read(this.filename, entry => {
+			switch (entry.path) {
+				case `${this.workfolder}/sharedStrings.xml`: {
+					collecting++;
+					this.parseXMLStrings(entry, (_error, strings) => {
+						workbook.sharedStrings = strings;
+						checkStartParseSheet();
+					});
+					break;
 				}
-			},
-			error => {
-				emit({ err: error });
-				emit({});
-			},
-			() => {
-				checkStartParseSheet();
+				case `${this.workfolder}/styles.xml`: {
+					collecting++;
+					this.parseXMLStyles(entry, (_error, formatstyles) => {
+						workbook.styles = formatstyles;
+						checkStartParseSheet();
+					});
+					break;
+				}
+				case `${this.workfolder}/workbook.xml`: {
+					collecting++;
+					this.parseXMLWorkbookSheets(entry, (_error, sheets) => {
+						workbook.sheets = sheets;
+						checkStartParseSheet();
+					});
+					break;
+				}
+				case `${this.workfolder}/_rels/workbook.xml.rels`: {
+					collecting++;
+					this.parseXMLWorkbookRelations(entry, (_error, relations) => {
+						workbook.relations = relations;
+						checkStartParseSheet();
+					});
+					break;
+				}
+				default: {
+					entry.ignore();
+				}
 			}
-		);
+		}, error => {
+			emit({ err: error });
+			emit({});
+		}, () => {
+			checkStartParseSheet();
+		});
 	}
 
 	read(emit: (what: string, data?: any) => void) {

@@ -2,8 +2,8 @@ import { ICellFormat } from './cell.js';
 import { IXLSXExtractOptions } from './types.js';
 
 /**
- converts a raw xlsx-date to js date
- */
+converts a raw xlsx-date to js date
+*/
 export function xlsx_date(value: number, date1904: boolean, ignore_timezone: boolean): Date {
 	let date = Math.floor(value),
 		time = Math.round(86_400 * (value - date)),
@@ -38,8 +38,8 @@ export function xlsx_date(value: number, date1904: boolean, ignore_timezone: boo
 }
 
 /**
- xlsx build in nr formats
- */
+xlsx build in nr formats
+*/
 export const xlsx_fmts: Record<number, string | undefined> = {
 	0: undefined, // General
 	1: '0',
@@ -77,16 +77,16 @@ export const xlsx_fmts: Record<number, string | undefined> = {
 const Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**
- converts a column index to chars e.g. 1 -> A
- */
+converts a column index to chars e.g. 1 -> A
+*/
 export function numberToAlpha(columnNumber: number): string {
 	const t = Math.floor(columnNumber / 26) - 1;
 	return (t > -1 ? numberToAlpha(t) : '') + (Alphabet.at(columnNumber % 26) ?? '');
 }
 
 /**
- converts a chars to column index e.g. A -> 1
- */
+converts a chars to column index e.g. A -> 1
+*/
 export function alphaToNumber(name: string) {
 	let result = 0;
 	let multiplier = 1;
@@ -99,8 +99,8 @@ export function alphaToNumber(name: string) {
 }
 
 /**
- split and parse cell formats
- */
+split and parse cell formats
+*/
 export function containsOnlyChars(value: string, chars: string): boolean {
 	for (const element of value) {
 		if (!chars.includes(element)) {
@@ -111,8 +111,8 @@ export function containsOnlyChars(value: string, chars: string): boolean {
 }
 
 /**
- splits and parse cell formats
- */
+splits and parse cell formats
+*/
 export function splitCellFormats(s: string): ICellFormat[] {
 	/*
 	 https://web.archive.org/web/20140825101239/https://office.microsoft.com/en-gb/excel-help/create-or-delete-a-custom-number-format-HP005199500.aspx
@@ -132,8 +132,8 @@ export function splitCellFormats(s: string): ICellFormat[] {
 }
 
 /**
- parse cell format
- */
+parse cell format
+*/
 function parseFmtType(fmt: string): { t: string; f?: number } {
 	// messy hack for extracting some info from the number format (type and float-digits}
 	let s = fmt;
@@ -196,10 +196,7 @@ function parseFmtType(fmt: string): { t: string; f?: number } {
 		return { t: 'f', f: digits };
 	}
 	// date format?
-	if (containsOnlyChars(b, 'tmdyhseAPTMH:/-.0 ')) {
-		return { t: 'd' };
-	}
-	return { t: 'x' };
+	return { t: containsOnlyChars(b, 'tmdyhseAPTMH:/-.0 ') ? 'd' : 'x' };
 }
 
 /*
@@ -256,8 +253,5 @@ export function unescapeXML(text: string): string {
 			.replaceAll(coderegex, (_m: string, c: string) => String.fromCodePoint(parseInt(c, 16)));
 	}
 	const end = text.indexOf(']]>');
-	if (end === -1) {
-		return unescapeXML(text.slice(0, start)) + text.slice(start + 9);
-	}
-	return unescapeXML(text.slice(0, start)) + text.slice(start + 9, end) + unescapeXML(text.slice(end + 3));
+	return end === -1 ? unescapeXML(text.slice(0, start)) + text.slice(start + 9) : unescapeXML(text.slice(0, start)) + text.slice(start + 9, end) + unescapeXML(text.slice(end + 3));
 }
