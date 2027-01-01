@@ -273,13 +273,18 @@ export class XLSXReader {
 		entry.pipe(sax.piper());
 	}
 
+	private getSheetPath(target: string): string {
+		// a target with a leading slash starts at the root of the zip file, not in the workfolder
+		return target.startsWith('/') ? target.slice(1) : `${this.workfolder}/${target}`;
+	}
+
 	private getLookups(workbook: Workbook): { sheet?: Sheet; filename: string }[] {
 		const result: { sheet?: Sheet; filename: string }[] = [];
 		if (this.options.sheet_all) {
 			for (const s of workbook.sheets) {
 				const relation = workbook.relations.find(r => r.sheetid === s.rid);
 				if (relation) {
-					result.push({ sheet: s, filename: `${this.workfolder}/${relation.filename}` });
+					result.push({ sheet: s, filename: this.getSheetPath(relation.filename) });
 				}
 			}
 			return result;
@@ -302,7 +307,7 @@ export class XLSXReader {
 			const sheetId = sheet.rid;
 			const relation = workbook.relations.find(r => r.sheetid === sheetId);
 			if (relation) {
-				result.push({ sheet, filename: `${this.workfolder}/${relation.filename}` });
+				result.push({ sheet, filename: this.getSheetPath(relation.filename) });
 			}
 		}
 		return result;
