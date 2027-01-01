@@ -5,6 +5,7 @@ import { XLSX } from '../src';
 
 const testXlsx = path.join(__dirname, 'fixtures', 'test.xlsx');
 const fakeXlsx = path.join(__dirname, 'fixtures', 'fake.xlsx');
+const absolutePathXlsx = path.join(__dirname, 'fixtures', 'openpyxl', 'absolute_path.xlsx');
 
 describe('XLSX.convert()', () => {
 	it('writes TSV output to a file', done => {
@@ -48,5 +49,19 @@ describe('XLSX.convert()', () => {
 				file.removeCallback();
 				done();
 			});
+	});
+});
+
+describe('XLSX.extract()', () => {
+	it('reads sheets with an absolute path in the workbook relations', done => {
+		const rows: unknown[] = [];
+		new XLSX()
+			.extract(absolutePathXlsx, { sheet_all: true })
+			.on('row', row => rows.push(row))
+			.on('end', () => {
+				expect(rows).toEqual([['Item', 'Qty'], ['Bolt', 5], ['Nut', 12], ['Order', 'Qty'], ['PO-1', 3]]);
+				done();
+			})
+			.on('error', done);
 	});
 });
