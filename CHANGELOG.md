@@ -1,5 +1,9 @@
 # Unreleased
 
+## Features
+
+* Updated dependency to faster sax 2.x
+
 ## Bug Fixes
 
 * Sheets with an absolute path in the workbook relations are now read, e.g. files written by openpyxl (#330, thanks to @ScrolListry)
