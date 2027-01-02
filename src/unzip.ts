@@ -4,7 +4,7 @@ import yauzl, { Entry } from 'yauzl';
 export interface IUnzipEntry {
 	path: string;
 
-	pipe(piper: stream.Duplex): void;
+	pipe(piper: stream.Writable): void;
 
 	ignore(): void;
 }
@@ -20,7 +20,7 @@ export class YauzlUnzipEntry implements IUnzipEntry {
 		this.path = entry.fileName;
 	}
 
-	public pipe(piper: stream.Duplex): void {
+	public pipe(piper: stream.Writable): void {
 		this.zipfile.openReadStream(this.entry, (error, readStream) => {
 			if (error) {
 				piper.destroy(error);

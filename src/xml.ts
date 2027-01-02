@@ -18,50 +18,57 @@ export interface ISaxParser {
 
 	onClose(notify: (error?: Error) => void): ISaxParser;
 
-	piper(): stream.Duplex;
+	piper(): stream.Writable;
 }
 
 export class SaxSax implements ISaxParser {
-	parser = sax.createStream(false, { lowercase: true });
+	private parser = sax.parser(false, { lowercase: true });
+	private error?: Error;
+	private writable = new stream.Writable({
+		write: (chunk: Buffer, _encoding, callback) => {
+			this.parser.write(chunk);
+			callback(this.error);
+		},
+		final: callback => {
+			this.parser.close();
+			callback(this.error);
+		}
+	});
+
+	constructor() {
+		this.parser.onerror = error => {
+			this.error ??= error;
+		};
+	}
 
 	onStartElement(notify: (name: string, attributes: Record<string, string | undefined>) => void): ISaxParser {
-		this.parser.on('opentag', node => {
-			notify(node.name.toLowerCase(), lowerFudge(node.attributes as Record<string, string>));
-		});
+		this.parser.onopentag = node => {
+			notify(node.name.toLowerCase(), lowerFudge(node.attributes));
+		};
 		return this;
 	}
 
 	onEndElement(notify: (name: string) => void): ISaxParser {
-		this.parser.on('closetag', name => {
+		this.parser.onclosetag = name => {
 			notify(name.toLowerCase());
-		});
+		};
 		return this;
 	}
 
 	onText(notify: (txt: string) => void): ISaxParser {
-		this.parser.on('text', notify);
+		this.parser.ontext = notify;
 		return this;
 	}
 
 	onClose(notify: (error?: Error) => void): ISaxParser {
-		let reported = false;
-		this.parser.on('error', (error: Error) => {
-			if (reported) {
-				return;
-			}
-
-			reported = true;
-			notify(error);
-		});
-		this.parser.on('end', () => {
-			if (!reported) {
-				notify();
-			}
+		this.writable.on('error', notify);
+		this.writable.on('finish', () => {
+			notify();
 		});
 		return this;
 	}
 
-	piper(): stream.Duplex {
-		return this.parser;
+	piper(): stream.Writable {
+		return this.writable;
 	}
 }
