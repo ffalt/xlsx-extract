@@ -24,9 +24,9 @@
     "coverage": "jest --coverage"
   },
   "overrides": {
-    "glob": "14.0.6",
+    "glob": "14.0.9",
     "test-exclude": "8.0.0",
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.33"
   },
   "dependencies": {
     "commander": "15.1.0",
@@ -117,6 +117,6 @@
     "url": "git+https://github.com/ffalt/xlsx-extract.git"
   },
   "engines": {
-    "node": ">= 20.0.0"
+    "node": ">= 22.12.0"
   }
 }

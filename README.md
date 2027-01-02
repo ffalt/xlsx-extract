@@ -19,7 +19,7 @@ XLSX files can be pretty big. Full-featured xlsx modules can hit memory limits o
 npm install xlsx-extract
 ```
 
-Requires Node.js >= 20. XML parsing is done with [sax-js](https://github.com/isaacs/sax-js); ZIP extraction with [yauzl](https://github.com/thejoshwolfe/yauzl).
+Requires Node.js >= 22.12. XML parsing is done with [sax-js](https://github.com/isaacs/sax-js); ZIP extraction with [yauzl](https://github.com/thejoshwolfe/yauzl).
 
 ## API
 

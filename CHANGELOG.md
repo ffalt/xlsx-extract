@@ -5,6 +5,10 @@
 * Sheets with an absolute path in the workbook relations are now read, e.g. files written by openpyxl (#330, thanks to @ScrolListry)
 * Date conversion no longer depends on the local timezone unless `ignore_timezone` is set: times on clock-change days were off by one hour, and time-only values and dates before 1906 were off by seconds in some timezones (e.g. Asia/Kolkata)
 
+## Breaking Changes
+
+* Node.js minimum version is now 22.12.0
+
 # 0.2.0 (2026/05/23)
 
 ## Breaking Changes
