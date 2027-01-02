@@ -16,16 +16,12 @@
     "build": "npm run clean && npm run build:esm && npm run build:cjs",
     "build:esm": "tsc -p tsconfig.json",
     "build:cjs": "tsc -p tsconfig.cjs.json && node -e \"require('fs').writeFileSync('dist/lib-cjs/package.json', JSON.stringify({type:'commonjs'}))\"",
-    "pretest": "tsc",
+    "pretest": "tsc && tsc -p tsconfig.test.json",
     "prepublishOnly": "npm run build",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage"
-  },
-  "overrides": {
-    "glob": "14.0.9",
-    "minimatch": "11.0.33"
   },
   "dependencies": {
     "commander": "15.1.0",
