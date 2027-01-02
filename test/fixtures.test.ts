@@ -59,34 +59,39 @@ interface IXLSXData {
 	sheets: IXLSXDataSheet[];
 }
 
-function convertToTsv(filename: string, options: IXLSXExtractOptions, callback: (error_: Error | null, tsv?: string) => void) {
-	const file = tmp.fileSync();
-	fs.unlinkSync(file.name);
-	let error: Error | null = null;
-	new XLSX().convert(filename, file.name, options)
-		.on('end', () => {
-			const exists = fs.existsSync(file.name);
-			expect(exists, 'file not written').toBe(true);
-			if (exists) {
-				const tsv = fs.readFileSync(file.name).toString();
-				file.removeCallback();
-				callback(error, tsv);
-			} else {
-				callback(error);
-			}
-		})
-		.on('error', error_ => {
-			error = error_;
-		});
+function waitForEnd(xlsx: XLSX): Promise<void> {
+	return new Promise((resolve, reject) => {
+		let error: Error | undefined;
+		xlsx
+			.on('error', error_ => {
+				error = error_;
+			})
+			.on('end', () => {
+				if (error) {
+					reject(error);
+				} else {
+					resolve();
+				}
+			});
+	});
 }
 
-function readFile(filename: string, options: IXLSXExtractOptions, callback: (error_: Error | null, xlsx?: IXLSXData) => void) {
+async function convertToTsv(filename: string, options: IXLSXExtractOptions): Promise<string> {
+	const file = tmp.fileSync();
+	fs.unlinkSync(file.name);
+	await waitForEnd(new XLSX().convert(filename, file.name, options));
+	expect(fs.existsSync(file.name), 'file not written').toBe(true);
+	const tsv = fs.readFileSync(file.name).toString();
+	file.removeCallback();
+	return tsv;
+}
+
+async function readFile(filename: string, options: IXLSXExtractOptions): Promise<IXLSXData> {
 	const xlsx: IXLSXData = {
 		sheets: []
 	};
 
-	let error: Error | null = null;
-	new XLSX().extract(filename, Object.assign({ format: 'obj', include_empty_rows: true }, options))
+	await waitForEnd(new XLSX().extract(filename, Object.assign({ format: 'obj', include_empty_rows: true }, options))
 		.on('sheet', sheet => {
 			sheet.rows = [];
 			xlsx.sheets.push(sheet);
@@ -95,13 +100,8 @@ function readFile(filename: string, options: IXLSXExtractOptions, callback: (err
 			if (xlsx.sheets.length > 0) {
 				xlsx.sheets[xlsx.sheets.length - 1].rows.push(row);
 			}
-		})
-		.on('end', () => {
-			callback(error, xlsx);
-		})
-		.on('error', error_ => {
-			error = error_;
-		});
+		}));
+	return xlsx;
 }
 
 function compareSheet(filename: string, specsheet: IXLSXSpecSheet, sheet?: IXLSXDataSheet) {
@@ -173,7 +173,7 @@ function toSpec(xlsx: IXLSXData, filename: string) {
 						if (cell.raw && cell.val !== cell.raw) {
 							def.val = cell.val;
 							if (types.isDate(def.val)) {
-								def.val = isValidDate(cell.val) ? cell.val.toISOString() : cell.val.toString();
+								def.val = isValidDate(def.val) ? def.val.toISOString() : def.val.toString();
 							}
 						}
 						return def;
@@ -217,188 +217,100 @@ function defToTSV(specSheet: IXLSXSpecSheet, options: IXLSXExtractOptions) {
 	}).join(options.tsv_endofline) + ((specSheet.rows || []).length > 0 ? options.tsv_endofline : '');
 }
 
-function reportFailure<T extends unknown[]>(done: jest.DoneCallback, check: (...results: T) => void) {
-	return (...results: T) => {
-		try {
-			check(...results);
-		} catch (error) {
-			done(error as Error);
-		}
-	};
-}
-
 describe('xlsx', () => {
 	for (const testfile of testFiles) {
 		const sourcefile = path.join(__dirname, testfile);
 		if (!fs.existsSync(sourcefile + '.spec.json')) {
-			readFile(sourcefile, { sheet_all: true }, (error, xlsx) => {
-				if (error || !xlsx) {
-					return;
-				}
-				toSpec(xlsx, sourcefile);
-			});
+			readFile(sourcefile, { sheet_all: true }).then(xlsx => toSpec(xlsx, sourcefile), () => undefined);
 			continue;
 		}
 		const spec: IXLSXSpec = JSON.parse(fs.readFileSync(sourcefile + '.spec.json').toString());
 		const workfolder: string | undefined = spec.workfolder;
 		if (spec.error) {
 			describe(spec.description + ' - ' + testfile, () => {
-				it('should fail according to spec', done => {
-					readFile(sourcefile, { sheet_all: true, workfolder }, reportFailure(done, error => {
-						expect(error).toBeDefined();
-						done();
-					}));
+				it('should fail according to spec', async () => {
+					await expect(readFile(sourcefile, { sheet_all: true, workfolder })).rejects.toThrow();
 				});
 			});
 		} else {
 			describe(spec.description + ' - ' + testfile, () => {
-				it('should read and compare according to spec', done => {
-					readFile(sourcefile, { sheet_all: true, workfolder }, reportFailure(done, (error, xlsx) => {
-						expect(error).toBeFalsy();
-						expect(xlsx).toBeDefined();
-						if (!xlsx) {
-							return done();
-						}
-						compareSpec(sourcefile, xlsx, spec);
-						done();
-					}));
+				it('should read and compare according to spec', async () => {
+					const xlsx = await readFile(sourcefile, { sheet_all: true, workfolder });
+					compareSpec(sourcefile, xlsx, spec);
 				});
 				for (const specSheet of (spec.sheets ?? [])) {
-					it('should read the sheet ' + specSheet.nr + ' by number: ' + specSheet.nr, done => {
-						readFile(sourcefile, { sheet_nr: specSheet.nr, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							compareSingleSpec(sourcefile, xlsx, specSheet);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' by number: ' + specSheet.nr, async () => {
+						const xlsx = await readFile(sourcefile, { sheet_nr: specSheet.nr, workfolder });
+						compareSingleSpec(sourcefile, xlsx, specSheet);
 					});
-					it('should read the sheet ' + specSheet.nr + ' by name: ' + specSheet.name, done => {
-						readFile(sourcefile, { sheet_name: specSheet.name, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							compareSingleSpec(sourcefile, xlsx, specSheet);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' by name: ' + specSheet.name, async () => {
+						const xlsx = await readFile(sourcefile, { sheet_name: specSheet.name, workfolder });
+						compareSingleSpec(sourcefile, xlsx, specSheet);
 					});
-					it('should read the sheet ' + specSheet.nr + ' by id: ' + specSheet.id, done => {
-						readFile(sourcefile, { sheet_id: specSheet.id, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							compareSingleSpec(sourcefile, xlsx, specSheet);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' by id: ' + specSheet.id, async () => {
+						const xlsx = await readFile(sourcefile, { sheet_id: specSheet.id, workfolder });
+						compareSingleSpec(sourcefile, xlsx, specSheet);
 					});
-					it('should read the sheet ' + specSheet.nr + ' by rid: ' + specSheet.rid, done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							compareSingleSpec(sourcefile, xlsx, specSheet);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' by rid: ' + specSheet.rid, async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, workfolder });
+						compareSingleSpec(sourcefile, xlsx, specSheet);
 					});
-					it('should read the sheet ' + specSheet.nr + ' ignoring the first line', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							const specSheetLimited: IXLSXSpecSheet = {
-								nr: specSheet.nr,
-								name: specSheet.name,
-								id: specSheet.id,
-								rid: specSheet.rid,
-								rows: specSheet.rows ? specSheet.rows.slice(1) : []
-							};
-							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' ignoring the first line', async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, workfolder });
+						const specSheetLimited: IXLSXSpecSheet = {
+							nr: specSheet.nr,
+							name: specSheet.name,
+							id: specSheet.id,
+							rid: specSheet.rid,
+							rows: specSheet.rows ? specSheet.rows.slice(1) : []
+						};
+						compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 					});
-					it('should read the sheet ' + specSheet.nr + ' ignoring the two lines', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							const specSheetLimited: IXLSXSpecSheet = {
-								nr: specSheet.nr,
-								name: specSheet.name,
-								id: specSheet.id,
-								rid: specSheet.rid,
-								rows: specSheet.rows ? specSheet.rows.slice(2) : []
-							};
-							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' ignoring the two lines', async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, workfolder });
+						const specSheetLimited: IXLSXSpecSheet = {
+							nr: specSheet.nr,
+							name: specSheet.name,
+							id: specSheet.id,
+							rid: specSheet.rid,
+							rows: specSheet.rows ? specSheet.rows.slice(2) : []
+						};
+						compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 					});
-					it('should read the sheet ' + specSheet.nr + ' with empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							const specSheetLimited: IXLSXSpecSheet = {
-								nr: specSheet.nr,
-								name: specSheet.name,
-								id: specSheet.id,
-								rid: specSheet.rid,
-								rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0) : []
-							};
-							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' with empty rows filtered', async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, include_empty_rows: false, workfolder });
+						const specSheetLimited: IXLSXSpecSheet = {
+							nr: specSheet.nr,
+							name: specSheet.name,
+							id: specSheet.id,
+							rid: specSheet.rid,
+							rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0) : []
+						};
+						compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 					});
-					it('should read the sheet ' + specSheet.nr + ' ignoring the first line and empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							const specSheetLimited: IXLSXSpecSheet = {
-								nr: specSheet.nr,
-								name: specSheet.name,
-								id: specSheet.id,
-								rid: specSheet.rid,
-								rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0).slice(1) : []
-							};
-							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' ignoring the first line and empty rows filtered', async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, include_empty_rows: false, workfolder });
+						const specSheetLimited: IXLSXSpecSheet = {
+							nr: specSheet.nr,
+							name: specSheet.name,
+							id: specSheet.id,
+							rid: specSheet.rid,
+							rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0).slice(1) : []
+						};
+						compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 					});
-					it('should read the sheet ' + specSheet.nr + ' ignoring the first two lines and empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
-							expect(error).toBeFalsy();
-							expect(xlsx).toBeDefined();
-							if (!xlsx) {
-								return done();
-							}
-							const specSheetLimited: IXLSXSpecSheet = {
-								nr: specSheet.nr,
-								name: specSheet.name,
-								id: specSheet.id,
-								rid: specSheet.rid,
-								rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0).slice(2) : []
-							};
-							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
-							done();
-						}));
+					it('should read the sheet ' + specSheet.nr + ' ignoring the first two lines and empty rows filtered', async () => {
+						const xlsx = await readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, include_empty_rows: false, workfolder });
+						const specSheetLimited: IXLSXSpecSheet = {
+							nr: specSheet.nr,
+							name: specSheet.name,
+							id: specSheet.id,
+							rid: specSheet.rid,
+							rows: specSheet.rows ? specSheet.rows.filter(r => r.length > 0).slice(2) : []
+						};
+						compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 					});
-					it('should convert to tsv', done => {
+					it('should convert to tsv', async () => {
 						const options: IXLSXExtractOptions = {
 							sheet_rid: specSheet.rid,
 							include_empty_rows: true,
@@ -407,12 +319,8 @@ describe('xlsx', () => {
 							tsv_float_comma: false,
 							workfolder
 						};
-						convertToTsv(sourcefile, options, reportFailure(done, (error, tsv) => {
-							expect(error).toBeFalsy();
-							expect(tsv).toBeDefined();
-							expect(tsv, 'Invalid tsv').toBe(defToTSV(specSheet, options));
-							done();
-						}));
+						const tsv = await convertToTsv(sourcefile, options);
+						expect(tsv, 'Invalid tsv').toBe(defToTSV(specSheet, options));
 					});
 				}
 			});

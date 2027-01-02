@@ -1,7 +1,7 @@
 import js from "@eslint/js";
 import stylistic from "@stylistic/eslint-plugin";
 import ts from "typescript-eslint";
-import jest from "eslint-plugin-jest";
+import vitest from "@vitest/eslint-plugin";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
 
@@ -130,17 +130,17 @@ export default ts.config(
 			...ts.configs.strictTypeChecked,
 			...ts.configs.recommendedTypeChecked,
 			...ts.configs.stylisticTypeChecked,
-			jest.configs["flat/recommended"],
+			vitest.configs.recommended,
 			unicorn.configs.recommended,
 			stylistic.configs.recommended
 		],
 		plugins: {
-			jest
+			vitest
 		},
 		languageOptions: {
-			globals: jest.environments.globals.globals,
+			globals: vitest.environments.env.globals,
 			parserOptions: {
-				project: "tsconfig.jest.json"
+				project: "tsconfig.test.json"
 			}
 		},
 		rules: {
@@ -159,11 +159,10 @@ export default ts.config(
 			"@typescript-eslint/no-unsafe-call": "off",
 			"@typescript-eslint/no-unsafe-argument": "off",
 
-			"jest/valid-expect": "off",
-			"jest/prefer-each": "error",
-			"jest/no-conditional-expect": "off",
-			"jest/expect-expect": "off",
-			"jest/no-done-callback": "off"
+			"vitest/valid-expect": "off",
+			"vitest/prefer-each": "error",
+			"vitest/no-conditional-expect": "off",
+			"vitest/expect-expect": "off"
 		}
 	},
 	{

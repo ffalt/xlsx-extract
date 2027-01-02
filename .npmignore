@@ -21,6 +21,6 @@ test
 .npmignore
 CHANGELOG.md
 eslint.config.mjs
-jest.config.js
-tsconfig.jest.json
+vitest.config.mjs
+tsconfig.test.json
 tsconfig.json
