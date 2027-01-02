@@ -1,6 +1,6 @@
 {
   "name": "xlsx-extract",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "description": "simple async XLSX reader with low memory footprint",
   "homepage": "https://github.com/ffalt/xlsx-extract",
@@ -84,7 +84,7 @@
     }
   ],
   "bin": {
-    "xlsxe": "./bin/xlsxe.js"
+    "xlsxe": "bin/xlsxe.js"
   },
   "main": "dist/lib-cjs/index.js",
   "types": "dist/lib-cjs/index.d.ts",
