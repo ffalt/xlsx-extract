@@ -3,6 +3,8 @@
 ## Features
 
 * Updated dependency to faster sax 2.x
+* Added `stop()` to end reading early, e.g. after the first rows (#315)
+* Added `pause()` and `resume()`, e.g. to wait for async work before the next row (#315)
 
 ## Bug Fixes
 

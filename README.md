@@ -69,6 +69,50 @@ new XLSX().convert('path/to/file.xlsx', 'output.json')
   .on('end', () => console.log('written'));
 ```
 
+### `stop()`
+
+Stops reading and closes the file. No more `sheet`, `row` or `cell` events follow, only a final `end`. A file written by `convert()` is completed with the rows read so far.
+
+
+Example: Call `stop()` once you have what you need, here 200 rows
+
+```javascript
+const xlsx = new XLSX();
+let count = 0;
+xlsx.extract('path/to/file.xlsx')
+  .on('row', (row) => {
+    console.log('row', row);
+    if (++count === 200) xlsx.stop();
+  })
+  .on('error', (err) => console.error(err))
+  .on('end', () => console.log('done'));
+```
+
+### `pause()` and `resume()`
+
+`pause()` holds back all events and reading until `resume()` is called. No events are lost.
+
+```javascript
+const xlsx = new XLSX();
+xlsx.extract('path/to/file.xlsx')
+  .on('row', async (row) => {
+    xlsx.pause();
+    try {
+      await saveRow(row); // your async function
+      xlsx.resume();
+    } catch (err) {
+      console.error(err);
+      xlsx.stop();
+    }
+  })
+  .on('error', (err) => console.error(err))
+  .on('end', () => console.log('done'));
+```
+
+The file stays open while paused. Call `stop()` if you do not want to resume.
+
+A paused read does not keep the process alive: if nothing else is running, Node.js exits without an `end` event.
+
 ## Options
 
 ```typescript

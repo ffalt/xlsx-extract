@@ -9,6 +9,12 @@ import { applyDefaults } from './defaults.js';
 import { getColumnFromDefinition, splitCellFormats, xlsx_fmts } from './utils.js';
 
 export class XLSXReader {
+	private unzip?: IUnzip;
+	private emit?: (what: string, data?: any) => void;
+	private stopped = false;
+	private paused = false;
+	private queue: { what: string; data?: unknown }[] = [];
+	private waiting: (() => void)[] = [];
 	filename: string;
 	options: IXLSXExtractOptions = {};
 	workfolder: string;
@@ -20,7 +26,9 @@ export class XLSXReader {
 	}
 
 	private createParser(): ISaxParser {
-		return new SaxSax();
+		return new SaxSax(callback => {
+			this.whenReady(callback);
+		});
 	}
 
 	private createUnzip(): IUnzip {
@@ -314,6 +322,9 @@ export class XLSXReader {
 	}
 
 	private parseSheets(workbook: Workbook, emit: (part: { err?: Error; cell?: Cell; row?: Row; sheet?: Sheet }) => void) {
+		if (this.stopped) {
+			return;
+		}
 		let running = 1;
 
 		const finish = () => {
@@ -322,8 +333,8 @@ export class XLSXReader {
 			}
 		};
 		const lookups = this.getLookups(workbook);
-		const unzip = this.createUnzip();
-		unzip.read(this.filename, entry => {
+		this.unzip = this.createUnzip();
+		this.unzip.read(this.filename, entry => {
 			const lookup = lookups.find(l => l.filename === entry.path);
 			if (lookup) {
 				running++;
@@ -376,8 +387,8 @@ export class XLSXReader {
 
 		// first get styles & strings
 		// TODO: is there really no memory friendly way to NOT read zip stream twice for styles/strings/etc and then for sheets?
-		const unzip = this.createUnzip();
-		unzip.read(this.filename, entry => {
+		this.unzip = this.createUnzip();
+		this.unzip.read(this.filename, entry => {
 			switch (entry.path) {
 				case `${this.workfolder}/sharedStrings.xml`: {
 					collecting++;
@@ -423,19 +434,81 @@ export class XLSXReader {
 		});
 	}
 
+	private isBlocked(): boolean {
+		return this.paused || this.queue.length > 0;
+	}
+
+	private deliver(what: string, data?: unknown) {
+		if (this.isBlocked()) {
+			this.queue.push({ what, data });
+		} else {
+			this.emit?.(what, data);
+		}
+	}
+
+	private whenReady(callback: () => void) {
+		if (this.isBlocked()) {
+			this.waiting.push(callback);
+		} else {
+			callback();
+		}
+	}
+
+	private flush() {
+		while (!this.paused) {
+			const next = this.queue.shift();
+			if (!next) {
+				break;
+			}
+			this.emit?.(next.what, next.data);
+		}
+		if (this.isBlocked()) {
+			return;
+		}
+		for (const callback of this.waiting.splice(0)) {
+			callback();
+		}
+	}
+
 	read(emit: (what: string, data?: any) => void) {
+		this.emit = emit;
 		this.parseWorkbook(part => {
+			if (this.stopped) {
+				return;
+			}
 			if (part.err) {
-				emit('error', part.err);
+				this.deliver('error', part.err);
 			} else if (part.cell) {
-				emit('cell', part.cell.getFormat(this.options));
+				this.deliver('cell', part.cell.getFormat(this.options));
 			} else if (part.row) {
-				emit('row', part.row.getFormat(this.options));
+				this.deliver('row', part.row.getFormat(this.options));
 			} else if (part.sheet) {
-				emit('sheet', part.sheet.getFormat(this.options));
+				this.deliver('sheet', part.sheet.getFormat(this.options));
 			} else {
-				emit('end');
+				this.deliver('end');
 			}
 		});
+	}
+
+	pause() {
+		this.paused = true;
+	}
+
+	resume() {
+		if (!this.paused) {
+			return;
+		}
+		this.paused = false;
+		queueMicrotask(() => {
+			this.flush();
+		});
+	}
+
+	stop() {
+		this.queue = [];
+		this.waiting = [];
+		this.stopped = true;
+		this.unzip?.close();
+		queueMicrotask(() => this.emit?.('end'));
 	}
 }

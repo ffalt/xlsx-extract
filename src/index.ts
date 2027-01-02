@@ -6,9 +6,15 @@ import { IXLSXExtractOptions } from './types.js';
 import { XLSXReader } from './reader.js';
 
 export class XLSX extends events.EventEmitter {
+	private readers = new Set<XLSXReader>();
+
 	extract(filename: string, options?: IXLSXExtractOptions): this {
 		const reader = new XLSXReader(filename, options);
+		this.readers.add(reader);
 		reader.read((what, data: any) => {
+			if (what === 'end') {
+				this.readers.delete(reader);
+			}
 			this.emit(what, data);
 		});
 		return this;
@@ -39,6 +45,7 @@ export class XLSX extends events.EventEmitter {
 			this.emit('end');
 		});
 		const reader = new XLSXReader(filename, options);
+		this.readers.add(reader);
 		const tsv_endofline = options.tsv_endofline ?? os.EOL;
 		reader.read((what, data) => {
 			switch (what) {
@@ -64,6 +71,7 @@ export class XLSX extends events.EventEmitter {
 					break;
 				}
 				case 'end': {
+					this.readers.delete(reader);
 					if (isJSON) {
 						writeable.write(tsv_endofline + ']');
 					}
@@ -73,5 +81,26 @@ export class XLSX extends events.EventEmitter {
 			}
 		});
 		return this;
+	}
+
+	pause(): this {
+		for (const reader of this.readers) {
+			reader.pause();
+		}
+		return this;
+	}
+
+	resume(): this {
+		for (const reader of this.readers) {
+			reader.resume();
+		}
+		return this;
+	}
+
+	stop(): void {
+		for (const reader of this.readers) {
+			reader.stop();
+		}
+		this.readers.clear();
 	}
 }

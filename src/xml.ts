@@ -27,15 +27,21 @@ export class SaxSax implements ISaxParser {
 	private writable = new stream.Writable({
 		write: (chunk: Buffer, _encoding, callback) => {
 			this.parser.write(chunk);
-			callback(this.error);
+			this.whenReady(() => {
+				callback(this.error);
+			});
 		},
 		final: callback => {
 			this.parser.close();
-			callback(this.error);
+			this.whenReady(() => {
+				callback(this.error);
+			});
 		}
 	});
 
-	constructor() {
+	constructor(private whenReady: (callback: () => void) => void = callback => {
+		callback();
+	}) {
 		this.parser.onerror = error => {
 			this.error ??= error;
 		};
