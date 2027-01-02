@@ -8,15 +8,13 @@ import { XLSXReader } from './reader.js';
 export class XLSX extends events.EventEmitter {
 	extract(filename: string, options?: IXLSXExtractOptions): this {
 		const reader = new XLSXReader(filename, options);
-		reader.read((what: string, data: any) => {
+		reader.read((what, data: any) => {
 			this.emit(what, data);
 		});
 		return this;
 	}
 
-	convert(filename: string, destinationFile: string, options?: IXLSXExtractOptions): this {
-		options ??= {};
-
+	convert(filename: string, destinationFile: string, options: IXLSXExtractOptions = {}): this {
 		if ((!options.format) && ((path.extname(destinationFile).toLowerCase() === '.json'))) {
 			options.format = 'json';
 		}

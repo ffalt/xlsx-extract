@@ -132,7 +132,7 @@ export class XLSXReader {
 					// No default
 				}
 			})
-			.onText((txt: string) => {
+			.onText(txt => {
 				if (addValue) {
 					cell.val = (cell.val ?? '').toString() + txt;
 				}
@@ -155,7 +155,7 @@ export class XLSXReader {
 				const sheet = new Sheet();
 				sheet.rid = attributes['r:id'] ?? '';
 				sheet.id = attributes.sheetid;
-				sheet.nr = (sheets.length + 1).toString();
+				sheet.nr = String(sheets.length + 1);
 				sheet.name = attributes.name;
 				sheets.push(sheet);
 			})
@@ -200,17 +200,17 @@ export class XLSXReader {
 				} else if ((cellXfs_collect) && (name === 'xf')) {
 					const fmtnr = parseInt(attributes.numfmtid ?? '', 10);
 					cellXfs.push(fmtnr);
-					const stylenr = (cellXfs.length - 1).toString();
+					const stylenr = String(cellXfs.length - 1);
 					const fmt = numberFmts[fmtnr] || xlsx_fmts[fmtnr];
 					formatStyles[stylenr] = {
-						fmt: fmt ?? undefined,
+						fmt: fmt,
 						fmtnr: fmtnr,
 						fmts: (fmt ? splitCellFormats(fmt) : []),
 						def: attributes
 					};
 				}
 			})
-			.onEndElement((name: string) => {
+			.onEndElement(name => {
 				if (name === 'cellxfs') {
 					cellXfs_collect = false;
 				}
