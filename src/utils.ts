@@ -5,36 +5,18 @@ import { IXLSXExtractOptions } from './types.js';
 converts a raw xlsx-date to js date
 */
 export function xlsx_date(value: number, date1904: boolean, ignore_timezone: boolean): Date {
-	let date = Math.floor(value),
-		time = Math.round(86_400 * (value - date)),
-		d;
+	let date = Math.floor(value);
+	const seconds = Math.round(86_400 * (value - date));
 	if (date1904) {
 		date += 1462;
 	}
 	// Open XML stores dates as the number of days from 1 Jan 1900. Well, skipping the incorrect 29 Feb 1900 as a valid day.
-	if (date === 60) {
-		d = new Date(1900, 1, 29);
-	} else {
-		if (date > 60) {
-			--date;
-		}
-		// 1 = Jan 1 1900
-		d = new Date(1900, 0, 1, 0, 0, 0);
-		d.setDate(d.getDate() + date - 1);
+	if (date > 60) {
+		--date;
 	}
-	d.setSeconds(time % 60);
-	time = Math.floor(time / 60);
-	d.setMinutes(time % 60);
-	time = Math.floor(time / 60);
-	if (ignore_timezone) {
-		d.setHours(time);
-	} else {
-		const offsetMin = d.getTimezoneOffset();
-		time -= Math.trunc(offsetMin / 60);
-		d.setHours(time);
-		d.setMinutes(d.getMinutes() - (offsetMin % 60));
-	}
-	return d;
+	return ignore_timezone ?
+		new Date(1900, 0, date, 0, 0, seconds) :
+		new Date(Date.UTC(1900, 0, date, 0, 0, seconds));
 }
 
 /**

@@ -217,6 +217,16 @@ function defToTSV(specSheet: IXLSXSpecSheet, options: IXLSXExtractOptions) {
 	}).join(options.tsv_endofline) + ((specSheet.rows || []).length > 0 ? options.tsv_endofline : '');
 }
 
+function reportFailure<T extends unknown[]>(done: jest.DoneCallback, check: (...results: T) => void) {
+	return (...results: T) => {
+		try {
+			check(...results);
+		} catch (error) {
+			done(error as Error);
+		}
+	};
+}
+
 describe('xlsx', () => {
 	for (const testfile of testFiles) {
 		const sourcefile = path.join(__dirname, testfile);
@@ -234,16 +244,16 @@ describe('xlsx', () => {
 		if (spec.error) {
 			describe(spec.description + ' - ' + testfile, () => {
 				it('should fail according to spec', done => {
-					readFile(sourcefile, { sheet_all: true, workfolder }, error => {
+					readFile(sourcefile, { sheet_all: true, workfolder }, reportFailure(done, error => {
 						expect(error).toBeDefined();
 						done();
-					});
+					}));
 				});
 			});
 		} else {
 			describe(spec.description + ' - ' + testfile, () => {
 				it('should read and compare according to spec', done => {
-					readFile(sourcefile, { sheet_all: true, workfolder }, (error, xlsx) => {
+					readFile(sourcefile, { sheet_all: true, workfolder }, reportFailure(done, (error, xlsx) => {
 						expect(error).toBeFalsy();
 						expect(xlsx).toBeDefined();
 						if (!xlsx) {
@@ -251,11 +261,11 @@ describe('xlsx', () => {
 						}
 						compareSpec(sourcefile, xlsx, spec);
 						done();
-					});
+					}));
 				});
 				for (const specSheet of (spec.sheets ?? [])) {
 					it('should read the sheet ' + specSheet.nr + ' by number: ' + specSheet.nr, done => {
-						readFile(sourcefile, { sheet_nr: specSheet.nr, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_nr: specSheet.nr, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -263,10 +273,10 @@ describe('xlsx', () => {
 							}
 							compareSingleSpec(sourcefile, xlsx, specSheet);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' by name: ' + specSheet.name, done => {
-						readFile(sourcefile, { sheet_name: specSheet.name, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_name: specSheet.name, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -274,10 +284,10 @@ describe('xlsx', () => {
 							}
 							compareSingleSpec(sourcefile, xlsx, specSheet);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' by id: ' + specSheet.id, done => {
-						readFile(sourcefile, { sheet_id: specSheet.id, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_id: specSheet.id, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -285,10 +295,10 @@ describe('xlsx', () => {
 							}
 							compareSingleSpec(sourcefile, xlsx, specSheet);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' by rid: ' + specSheet.rid, done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -296,10 +306,10 @@ describe('xlsx', () => {
 							}
 							compareSingleSpec(sourcefile, xlsx, specSheet);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' ignoring the first line', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -314,10 +324,10 @@ describe('xlsx', () => {
 							};
 							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' ignoring the two lines', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -332,10 +342,10 @@ describe('xlsx', () => {
 							};
 							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' with empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, include_empty_rows: false, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -350,10 +360,10 @@ describe('xlsx', () => {
 							};
 							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' ignoring the first line and empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, include_empty_rows: false, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 1, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -368,10 +378,10 @@ describe('xlsx', () => {
 							};
 							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 							done();
-						});
+						}));
 					});
 					it('should read the sheet ' + specSheet.nr + ' ignoring the first two lines and empty rows filtered', done => {
-						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, include_empty_rows: false, workfolder }, (error, xlsx) => {
+						readFile(sourcefile, { sheet_rid: specSheet.rid, ignore_header: 2, include_empty_rows: false, workfolder }, reportFailure(done, (error, xlsx) => {
 							expect(error).toBeFalsy();
 							expect(xlsx).toBeDefined();
 							if (!xlsx) {
@@ -386,7 +396,7 @@ describe('xlsx', () => {
 							};
 							compareSingleSpec(sourcefile, xlsx, specSheetLimited);
 							done();
-						});
+						}));
 					});
 					it('should convert to tsv', done => {
 						const options: IXLSXExtractOptions = {
@@ -397,12 +407,12 @@ describe('xlsx', () => {
 							tsv_float_comma: false,
 							workfolder
 						};
-						convertToTsv(sourcefile, options, (error, tsv) => {
+						convertToTsv(sourcefile, options, reportFailure(done, (error, tsv) => {
 							expect(error).toBeFalsy();
 							expect(tsv).toBeDefined();
 							expect(tsv, 'Invalid tsv').toBe(defToTSV(specSheet, options));
 							done();
-						});
+						}));
 					});
 				}
 			});
